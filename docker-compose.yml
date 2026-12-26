@@ -1,15 +1,51 @@
 volumes:
-  db_data:
-  
+  db_data_18:
+
+x-app: &app
+  build: .
+  environment:
+    DATABASE_HOST: db
+    DATABASE_NAME: hummingbird
+    DATABASE_USERNAME: hummingbird
+    DATABASE_PASSWORD: hummingbird
+  depends_on:
+    db:
+      condition: service_healthy
+
 services:
+  app:
+    <<: *app
+    profiles: [app]
+    ports:
+      - "127.0.0.1:8080:8080"
+
   db:
-    image: postgres:16-alpine
+    image: postgres:18-alpine
     volumes:
-      - db_data:/var/lib/postgresql/data/pgdata
+      - db_data_18:/var/lib/postgresql
     environment:
-      PGDATA: /var/lib/postgresql/data/pgdata
       POSTGRES_USER: hummingbird
       POSTGRES_PASSWORD: hummingbird
       POSTGRES_DB: hummingbird
     ports:
-      - '5432:5432'
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "hummingbird", "-d", "hummingbird"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+  test-db:
+    image: postgres:18-alpine
+    profiles: [test]
+    environment:
+      POSTGRES_USER: tester
+      POSTGRES_PASSWORD: tester
+      POSTGRES_DB: hummingbird_test
+    ports:
+      - "127.0.0.1:${TEST_DATABASE_PORT:-5433}:5432"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "tester", "-d", "hummingbird_test"]
+      interval: 2s
+      timeout: 5s
+      retries: 15

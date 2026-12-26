@@ -2,7 +2,6 @@ import FluentKit
 import Foundation
 import Hummingbird
 import HummingbirdFluent
-import NIO
 
 struct TodoController<Context: RequestContext> {
     let fluent: Fluent
@@ -31,21 +30,16 @@ struct TodoController<Context: RequestContext> {
         guard let host = request.head.authority else {
             throw HTTPError(.badRequest, message: "No host header")
         }
-        let todo = Todo(title: todoRequest.title)
-        let db = self.fluent.db()
-        _ = try await todo.save(on: db)
-        todo.completed = false
-        todo.url = "http://\(host)/api/todos/\(todo.id!)"
-        try await todo.update(on: db)
+        let id = UUID()
+        let todo = Todo(id: id, title: todoRequest.title, url: "http://\(host)/api/todos/\(id)")
+        try await todo.create(on: self.fluent.db())
         return .init(status: .created, response: todo)
     }
 
     /// Get todo
     @Sendable func get(_ request: Request, context: Context) async throws -> Todo? {
         let id = try context.parameters.require("id", as: UUID.self)
-        return try await Todo.query(on: self.fluent.db())
-            .filter(\.$id == id)
-            .first()
+        return try await Todo.find(id, on: self.fluent.db())
     }
 
     struct EditTodoRequest: ResponseCodable {
@@ -58,11 +52,7 @@ struct TodoController<Context: RequestContext> {
         let id = try context.parameters.require("id", as: UUID.self)
         let editTodo = try await request.decode(as: EditTodoRequest.self, context: context)
         let db = self.fluent.db()
-        guard
-            let todo = try await Todo.query(on: db)
-                .filter(\.$id == id)
-                .first()
-        else {
+        guard let todo = try await Todo.find(id, on: db) else {
             throw HTTPError(.notFound)
         }
         todo.update(title: editTodo.title, completed: editTodo.completed)
@@ -76,11 +66,7 @@ struct TodoController<Context: RequestContext> {
     {
         let id = try context.parameters.require("id", as: UUID.self)
         let db = self.fluent.db()
-        guard
-            let todo = try await Todo.query(on: db)
-                .filter(\.$id == id)
-                .first()
-        else {
+        guard let todo = try await Todo.find(id, on: db) else {
             throw HTTPError(.notFound)
         }
         try await todo.delete(on: db)
