@@ -1,4 +1,5 @@
 import ArgumentParser
+import Foundation
 import Hummingbird
 
 @main
@@ -7,7 +8,7 @@ struct HummingbirdArguments: AsyncParsableCommand, AppArguments {
     var hostname: String = "127.0.0.1"
 
     @Option(name: .shortAndLong)
-    var port: Int = 8080
+    var port: Int = ProcessInfo.processInfo.environment["PORT"].flatMap(Int.init) ?? 8080
 
     func run() async throws {
         let app = try await buildApplication(self)
